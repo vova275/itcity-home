@@ -49,7 +49,12 @@
     const day = d.toDateString() === new Date().toDateString() ? 'сьогодні' : 'завтра';
     return `Відключення ${day} о ${t}`;
   });
-  const leftSoc = $derived(need !== null && soc !== null ? Math.max(0, Math.round(soc - need / (cap * (n('input_number.deye_efficiency') ?? 92) / 100) * 100)) : null);
+  // на початок відключення: з урахуванням нічного заряду (sensor.batareia_na_pochatok_vidkliuchennia, deye.yaml)
+  const pa = $derived(ha.states['sensor.prohnoz_na_vidkliuchennia']?.attributes ?? {});
+  const startSoc = $derived(Number.isFinite(parseFloat(pa.soc_na_pochatok)) ? parseFloat(pa.soc_na_pochatok) : soc);
+  const have = $derived(Number.isFinite(parseFloat(pa.ye_kwh)) ? parseFloat(pa.ye_kwh) : avail);
+  const willCharge = $derived(onGrid && startSoc !== null && soc !== null && startSoc > soc + 2);
+  const leftSoc = $derived(need !== null && startSoc !== null ? Math.max(0, Math.round(startSoc - need / (cap * (n('input_number.deye_efficiency') ?? 92) / 100) * 100)) : null);
   const kwh = (x) => (Math.round(x * 10) / 10).toString().replace('.', ',') + ' кВт·год';
   const progShow = $derived(prog && !['unknown', 'unavailable', 'Немає даних Deye'].includes(prog) && !prog.startsWith('Відключень'));
 </script>
@@ -100,9 +105,9 @@
       {#if progShow}
         <div class="prog" class:warn={progBad}>
           <b>{when}{dur ? `, на ${h(dur)}` : ''}</b>
-          {#if need !== null && avail !== null}
-            <div>Треба ≈ {kwh(need)}, у батареї {kwh(avail)}</div>
-            <div>{progBad ? `⚠️ Не вистачить ≈ ${kwh(need - avail)} — економте світло` : `✅ Вистачить, залишиться ≈ ${kwh(avail - need)}${leftSoc !== null ? ` (заряд ~${leftSoc}%)` : ''}`}</div>
+          {#if need !== null && have !== null}
+            <div>Треба ≈ {kwh(need)}, {willCharge ? `на початок буде ~${Math.round(startSoc)}% (${kwh(have)}) після заряду` : `у батареї ${kwh(have)}`}</div>
+            <div>{progBad ? `⚠️ Не вистачить ≈ ${kwh(need - have)} — економте світло` : `✅ Вистачить, залишиться ≈ ${kwh(have - need)}${leftSoc !== null ? ` (заряд ~${leftSoc}%)` : ''}`}</div>
           {:else}<div>{prog}</div>{/if}
         </div>
       {/if}
