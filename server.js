@@ -8,6 +8,7 @@
 //   DATA_DIR  — де зберігати налаштування (/data в аддоні)
 
 import http from 'node:http';
+import https from 'node:https';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -55,7 +56,7 @@ const frames = {}; // entity -> { t, busy: Promise }
 function haPost(pathname, body) {
   return new Promise((resolve) => {
     const u = new URL(HA_URL + '/api/' + pathname);
-    const r = http.request(u, { method: 'POST', headers: { Authorization: `Bearer ${HA_TOKEN}`, 'Content-Type': 'application/json' }, timeout: 30000 }, (x) => { x.resume(); x.on('end', () => resolve(x.statusCode)); });
+    const r = (u.protocol === 'https:' ? https : http).request(u, { method: 'POST', headers: { Authorization: `Bearer ${HA_TOKEN}`, 'Content-Type': 'application/json' }, timeout: 30000 }, (x) => { x.resume(); x.on('end', () => resolve(x.statusCode)); });
     r.on('error', () => resolve(0)); r.on('timeout', () => { r.destroy(); resolve(0); });
     r.end(JSON.stringify(body));
   });
