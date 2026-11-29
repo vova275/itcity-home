@@ -1,4 +1,6 @@
 <script>
+  // фото сповіщень: /local/snapshots (старі) або /media/local/snapshots → через сервер дашборда (з логіном HA)
+  const snapSrc = (u) => (u || "").replace(/^\/(media\/)?local\/snapshots\//, "api/snapshot/");
   // Дзвіночок: сповіщення «Дому» (ворота, відключення, протікання, техніка…) + системні повідомлення HA.
   import Icon from './Icon.svelte';
   import { ha, settings, saveSettings, subscribe, callService } from '../lib/ha.svelte.js';
@@ -67,7 +69,7 @@
         <div class="it" class:crit={n.critical} class:new={n.t > seen}>
           <Icon name={n.critical ? 'mdi:alert' : n.camera ? 'mdi:cctv' : 'mdi:bell-ring-outline'} size={22} />
           <span class="tx"><b>{n.title}</b>{#if n.message}<small>{n.message}</small>{/if}
-            {#if n.image}<button class="ph" onclick={() => { big = n.image; pushLayer(() => (big = null)); }}><img src={n.image} alt="" loading="lazy" /></button>{/if}</span>
+            {#if n.image}<button class="ph" onclick={() => { big = snapSrc(n.image); pushLayer(() => (big = null)); }}><img src={snapSrc(n.image)} alt="" loading="lazy" /></button>{/if}</span>
           <em>{timeAgo(new Date(n.t).toISOString())}</em>
         </div>
       {:else}<p class="muted">Поки що сповіщень немає. Тут з'являтимуться ворота, двері, відключення світла, протікання, техніка, батарейки.</p>{/each}

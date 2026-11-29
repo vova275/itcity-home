@@ -42,6 +42,15 @@ function readConfig() {
   try { return JSON.parse(fs.readFileSync(CONFIG_FILE, 'utf8')); } catch { return {}; }
 }
 
+// Кадри камер і фото сповіщень — у /media (не /config/www: той віддається /local/ без логіну)
+const MEDIA = process.env.MEDIA_DIR || '/media';
+function sendFile(res, file) {
+  fs.readFile(file, (err, buf) => {
+    if (err) { res.writeHead(404, { 'Cache-Control': 'no-store' }); return res.end(); }
+    res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Cache-Control': 'private, max-age=60' });
+    res.end(buf);
+  });
+}
 const frames = {}; // entity -> { t, busy: Promise }
 function haPost(pathname, body) {
   return new Promise((resolve) => {
@@ -55,10 +64,10 @@ async function snapIfOld(entity) {
   const name = entity.split('.')[1];
   const f = frames[entity] || (frames[entity] = { t: 0, busy: null });
   if (Date.now() - f.t > 25000) {
-    if (!f.busy) f.busy = haPost('services/shell_command/cam_snap', { file: `/config/www/cam/${name}.jpg` }).finally(() => { f.t = Date.now(); f.busy = null; });
+    if (!f.busy) f.busy = haPost('services/shell_command/cam_snap', { file: `${MEDIA}/cam/${name}.jpg` }).finally(() => { f.t = Date.now(); f.busy = null; });
     await f.busy;
   }
-  return { url: `/local/cam/${name}.jpg?t=${f.t}`, t: f.t };
+  return { url: `api/camera/file/${entity}?t=${f.t}`, t: f.t };
 }
 async function cameraRefresh(entity, res) {
   sendJson(res, 200, await snapIfOld(entity));
@@ -67,14 +76,10 @@ async function cameraFrame(entity, res) {
   const name = entity.split('.')[1];
   const f = frames[entity] || (frames[entity] = { t: 0, busy: null });
   if (Date.now() - f.t > 25000) {
-    if (!f.busy) f.busy = haPost('services/shell_command/cam_snap', { file: `/config/www/cam/${name}.jpg` }).finally(() => { f.t = Date.now(); f.busy = null; });
+    if (!f.busy) f.busy = haPost('services/shell_command/cam_snap', { file: `${MEDIA}/cam/${name}.jpg` }).finally(() => { f.t = Date.now(); f.busy = null; });
     await f.busy;
   }
-  const up = http.get(new URL(HA_URL + `/local/cam/${name}.jpg?t=${f.t}`), (r) => {
-    res.writeHead(r.statusCode || 502, { 'Content-Type': r.headers['content-type'] || 'image/jpeg', 'Cache-Control': 'no-store' });
-    r.pipe(res);
-  });
-  up.on('error', () => { if (!res.headersSent) res.writeHead(502); res.end(); });
+  sendFile(res, `${MEDIA}/cam/${name}.jpg`);
 }
 
 function sendJson(res, code, obj) {
@@ -89,6 +94,10 @@ const server = http.createServer((req, res) => {
   // Камери: знімок і живе MJPEG-відео через сервер (токен HA лишається на сервері)
   const cs = p.match(/\/api\/camera\/frame\/(camera\.[\w-]+)$/);
   if (cs) return cameraFrame(cs[1], res);
+  const cf = p.match(/\/api\/camera\/file\/camera\.([\w-]+)$/);
+  if (cf) return sendFile(res, `${MEDIA}/cam/${cf[1]}.jpg`);
+  const sn = p.match(/\/api\/snapshot\/([\w-]+\.jpg)$/);
+  if (sn) return sendFile(res, `${MEDIA}/snapshots/${sn[1]}`);
   const cr = p.match(/\/api\/camera\/refresh\/(camera\.[\w-]+)$/);
   if (cr) return cameraRefresh(cr[1], res);
   const cm = p.match(/\/api\/camera\/(snap|live)\/(camera\.[\w-]+)$/);
