@@ -2,6 +2,8 @@
   // Deye + батарея (інтеграція Solarman): заряд, звідки живлення, потоки енергії, на скільки вистачить.
   import Icon from './Icon.svelte';
   import { ha, callService } from '../lib/ha.svelte.js';
+  import { buildDevices, deviceForEntity } from '../lib/model.js';
+  import { openDevice, ui } from '../lib/ui.svelte.js';
 
   const st = (e) => ha.states[e]?.state;
   const n = (e) => { const v = parseFloat(st(e)); return Number.isFinite(v) ? v : null; };
@@ -56,6 +58,14 @@
   const willCharge = $derived(onGrid && startSoc !== null && soc !== null && startSoc > soc + 2);
   const leftSoc = $derived(need !== null && startSoc !== null ? Math.max(0, Math.round(startSoc - need / (cap * (n('input_number.deye_efficiency') ?? 92) / 100) * 100)) : null);
   const kwh = (x) => (Math.round(x * 10) / 10).toString().replace('.', ',') + ' кВт·год';
+  // фази: напруга (з мережі, а без світла — на виході інвертора) і навантаження будинку
+  const PH = ['l1', 'l2', 'l3'];
+  const volt = (p) => n(onGrid ? `sensor.deye_grid_${p}_voltage` : `sensor.deye_output_${p}_voltage`) ?? n(`sensor.deye_load_${p}_voltage`);
+  const phases = $derived(PH.map((p, i) => ({ p, name: 'L' + (i + 1), v: volt(p), w: n(`sensor.deye_load_consumption_${p}_power`), ve: onGrid ? `sensor.deye_grid_${p}_voltage` : `sensor.deye_output_${p}_voltage` })));
+  const vBad = (v) => v !== null && (v < 207 || v > 253);
+  // графіки: картка пристрою Deye одразу на вкладці «Графіки» з вибраним параметром
+  const devices = $derived(buildDevices(ha));
+  function chart(e) { openDevice(deviceForEntity(devices, e)); ui.sheetTab = 'chart'; }
   const progShow = $derived(prog && !['unknown', 'unavailable', 'Немає даних Deye'].includes(prog) && !prog.startsWith('Відключень'));
 </script>
 
@@ -79,6 +89,22 @@
         <div class="f"><Icon name={onGrid ? 'mdi:transmission-tower' : 'mdi:transmission-tower-off'} size={20} /><b>{onGrid ? kw(grid) : 'немає'}</b><span>Мережа</span></div>
         <div class="f"><Icon name="mdi:solar-power-variant" size={20} /><b>{kw(pv)}</b><span>Сонце</span></div>
         <div class="f"><Icon name="mdi:home-lightning-bolt" size={20} /><b>{kw(load)}</b><span>Будинок</span></div>
+      </div>
+
+      {#if phases.some((x) => x.v !== null)}
+        <div class="ph">
+          {#each phases as x}
+            <button class="pc" onclick={() => chart(x.ve)} title="Графік напруги {x.name}">
+              <span>{x.name}</span><b class:vbad={vBad(x.v)}>{x.v === null ? '—' : Math.round(x.v) + ' В'}</b><small>{kw(x.w)}</small>
+            </button>
+          {/each}
+        </div>
+      {/if}
+      <div class="charts">
+        <button onclick={() => chart('sensor.deye_battery')}><Icon name="mdi:chart-line" size={16} />Заряд</button>
+        <button onclick={() => chart('sensor.deye_load_consumption_power')}><Icon name="mdi:chart-line" size={16} />Будинок</button>
+        <button onclick={() => chart('sensor.deye_grid_power')}><Icon name="mdi:chart-line" size={16} />Мережа</button>
+        <button onclick={() => chart('sensor.deye_battery_power')}><Icon name="mdi:chart-line" size={16} />Батарея</button>
       </div>
 
       {#if temp !== null}<div class="row"><span>Температура батареї</span><b class:cold={temp < 5} class:hot={temp > 45}>{temp.toFixed(1).replace('.', ',')} °C{temp < 5 ? ' · холодна, заряд обмежено' : temp > 45 ? ' · гаряча' : ''}</b></div>{/if}
@@ -127,6 +153,12 @@
   .flows { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-bottom: 10px; }
   .f { background: var(--pw); border-radius: 14px; padding: 10px; display: flex; flex-direction: column; align-items: center; gap: 2px; text-align: center; }
   .f b { font-size: 15px; } .f span { font-size: 12px; color: var(--muted); }
+  .ph { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-bottom: 8px; }
+  .pc { all: unset; cursor: pointer; background: var(--pw); border-radius: 12px; padding: 7px 8px; display: flex; flex-direction: column; align-items: center; gap: 1px; }
+  .pc span { font-size: 11px; color: var(--muted); } .pc b { font-size: 15px; } .pc small { font-size: 11px; color: var(--muted); }
+  .pc .vbad { color: #ffb020; }
+  .charts { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
+  .charts button { all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; font-size: 12px; padding: 5px 10px; border-radius: 99px; background: var(--pw); }
   .row { display: flex; justify-content: space-between; font-size: 14px; padding: 5px 2px; border-top: 1px solid var(--line); }
   .row span { color: var(--muted); }
   .row .cold { color: #64d2ff; } .row .hot { color: #ff453a; }
