@@ -54,7 +54,32 @@ export function buildDevices(ha) {
       registry: ents,
     });
   }
-  return attach(mergeTwins(mergeOrphans(out, ha), ha));
+  return splitMulti(attach(mergeTwins(mergeOrphans(out, ha), ha)), ha);
+}
+
+/** Багатоклавішні Zigbee-вимикачі (Aqara D1 тощо): кожна клавіша (light/switch) — окрема плитка зі своєю назвою й кімнатою.
+ *  Датчики пристрою (потужність, енергія…) лишаються при першій клавіші. */
+function splitMulti(list, ha) {
+  const out = [];
+  for (const d of list) {
+    const z2m = (d.device?.identifiers || []).some((i) => String(i[1]).startsWith('zigbee2mqtt_'));
+    const keys = d.registry.filter((r) => !r.entity_category && ['light', 'switch'].includes(domainOf(r.entity_id)));
+    if (!z2m || keys.length < 2) { out.push(d); continue; }
+    keys.forEach((k, i) => {
+      const rest = i === 0 ? d.registry.filter((r) => !keys.includes(r)) : [];
+      const st = ha.states[k.entity_id];
+      out.push({
+        ...d,
+        id: d.id + ':' + k.entity_id,
+        name: k.name || st?.attributes?.friendly_name || k.entity_id,
+        area_id: k.area_id || d.area_id,
+        main: k.entity_id,
+        entities: [k.entity_id, ...rest.map((r) => r.entity_id)],
+        registry: [k, ...rest],
+      });
+    });
+  }
+  return out;
 }
 
 /** Хелпери, які логічно належать пристрою (сутність → головна сутність пристрою-господаря). */
