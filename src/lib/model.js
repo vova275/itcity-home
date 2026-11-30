@@ -14,6 +14,10 @@ function entityScore(e, st) {
   const d = domainOf(e.entity_id);
   let s = MAIN_PRIORITY.indexOf(d);
   if (s < 0) s = 99;
+  // датчик руху/дверей/протікання важливіший за його ж температуру чи освітленість (Fibaro Motion тощо)
+  if (d === 'binary_sensor' && ['motion', 'occupancy', 'presence', 'door', 'window', 'opening', 'garage_door', 'moisture', 'smoke', 'gas'].includes(st?.attributes?.device_class)) {
+    s = MAIN_PRIORITY.indexOf('sensor') - 0.5;
+  }
   if (d === 'sensor') {
     const dc = st?.attributes?.device_class;
     const i = SENSOR_PRIORITY.indexOf(dc);
