@@ -4,7 +4,7 @@ const MAIN_PRIORITY = [
   'climate', 'alarm_control_panel', 'cover', 'light', 'fan', 'media_player', 'lock', 'switch',
   'water_heater', 'vacuum', 'humidifier', 'camera', 'sensor', 'binary_sensor', 'select', 'number',
 ];
-const SENSOR_PRIORITY = ['temperature', 'power', 'humidity', 'carbon_dioxide', 'pressure', 'energy', 'voltage', 'battery'];
+const SENSOR_PRIORITY = ['temperature', 'power', 'humidity', 'carbon_dioxide', 'pressure', 'energy', 'battery', 'voltage'];
 
 export const TOGGLE_DOMAINS = new Set(['light', 'switch', 'fan', 'input_boolean', 'automation', 'media_player', 'humidifier', 'climate', 'cover', 'lock', 'siren']);
 
