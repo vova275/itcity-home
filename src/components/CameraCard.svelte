@@ -3,12 +3,16 @@
   // тап — живе відео HLS (camera/stream + hls.js, на iOS нативно) на весь екран.
   import Icon from './Icon.svelte';
   import Hls from 'hls.js';
-  import { ha, send, whenConnected } from '../lib/ha.svelte.js';
+  import { ha, send, whenConnected, callService } from '../lib/ha.svelte.js';
   import { pushLayer, back } from '../lib/ui.svelte.js';
 
   let { entity, name = null } = $props();
   const st = $derived(ha.states[entity]);
   let full = $state(false);
+  // камера воріт — під нею кнопка «Закрити ворота»
+  const gate = $derived(entity === 'camera.vorota' ? 'cover.vorota' : null);
+  const gs = $derived(gate ? ha.states[gate]?.state : null);
+  const closeGate = () => callService('cover', 'close_cover', {}, { entity_id: gate });
   let error = $state('');
   let bigVideo = $state();
 
@@ -89,7 +93,7 @@
     else g = null;
   }
   function zDown(e) {
-    if (e.target.closest('.bar')) return;
+    if (e.target.closest('.bar, .gate')) return;
     const p = rel(e); pts.set(e.pointerId, p);
     try { box.setPointerCapture?.(e.pointerId); } catch {}
     if (pts.size === 1 && e.pointerType !== 'mouse') {
@@ -126,12 +130,20 @@
 </script>
 
 {#if st}
+  <div class="wrap">
   <button class="cam" onclick={() => { full = true; pushLayer(() => (full = false)); }}>
     {#if frame}<img src={frame} alt="" onload={() => (loaded = true)} />{/if}
     {#if !loaded}<span class="err">Завантаження кадру…</span>{/if}
     <span class="play"><Icon name="mdi:play" size={34} /></span>
     <span class="lbl"><Icon name="mdi:cctv" size={18} />{name || st.attributes.friendly_name?.replace(/^IP CAMERA\s*/, '') || 'Камера'}</span>
   </button>
+  {#if gate && gs}
+    <button class="gate under" disabled={gs === 'closed' || gs === 'closing'} onclick={closeGate}>
+      <Icon name={gs === 'closed' ? 'mdi:gate' : 'mdi:gate-arrow-left'} size={20} />
+      {gs === 'closed' ? 'Ворота закриті' : gs === 'closing' ? 'Ворота закриваються…' : 'Закрити ворота'}
+    </button>
+  {/if}
+  </div>
   {#if full}
     <div class="full" role="dialog" aria-modal="true" onclick={(e) => { if (e.target === e.currentTarget) close(); }} onkeydown={() => {}} tabindex="-1">
       <div class="box" bind:this={box} onpointerdown={zDown} onpointermove={zMove} onpointerup={zUp} onpointercancel={zUp} onwheel={zWheel}>
@@ -139,7 +151,13 @@
           {#if frame}<img class="poster" src={frame} alt="" draggable="false" />{/if}
           <video bind:this={bigVideo} muted autoplay playsinline disablepictureinpicture></video>
         </div>
-        {#if z.s > 1}<button class="zreset" onclick={() => (z = { s: 1, x: 0, y: 0 })}>{z.s.toFixed(1)}× · скинути</button>{/if}
+        {#if gate && gs}
+    <button class="gate over" disabled={gs === 'closed' || gs === 'closing'} onclick={closeGate}>
+      <Icon name={gs === 'closed' ? 'mdi:gate' : 'mdi:gate-arrow-left'} size={20} />
+      {gs === 'closed' ? 'Ворота закриті' : gs === 'closing' ? 'Ворота закриваються…' : 'Закрити ворота'}
+    </button>
+  {/if}
+        {#if z.s > 1}<button class="zreset" class:up={!!gate} onclick={() => (z = { s: 1, x: 0, y: 0 })}>{z.s.toFixed(1)}× · скинути</button>{/if}
         {#if error}<span class="err">{error}</span>{/if}
         <div class="bar">
           <span class="ttl"><Icon name="mdi:cctv" size={18} />{name || st.attributes.friendly_name?.replace(/^IP CAMERA\s*/, '') || 'Камера'}</span>
@@ -152,6 +170,7 @@
 {/if}
 
 <style>
+  .wrap { display: flex; flex-direction: column; gap: 8px; }
   .cam { all: unset; cursor: pointer; display: block; position: relative; border-radius: var(--r-tile); overflow: hidden; background: #000; aspect-ratio: 16 / 9; width: 100%; }
   .cam img { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; }
   .play { position: absolute; right: 10px; bottom: 10px; width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center;
@@ -170,6 +189,13 @@
   .zoom .poster { pointer-events: none; }
   .zreset { all: unset; cursor: pointer; position: absolute; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom)); transform: translateX(-50%);
     padding: 8px 14px; border-radius: 999px; background: rgba(40,40,40,.8); color: #fff; font-size: 13px; }
+  .gate { all: unset; cursor: pointer; box-sizing: border-box; display: flex; align-items: center; justify-content: center; gap: 8px;
+    padding: 12px 18px; border-radius: 14px; font-size: 15px; font-weight: 600; color: #fff; background: #d9534f; }
+  .gate:disabled { cursor: default; background: var(--card, #2a2a2a); color: var(--muted, #999); font-weight: 500; }
+  .gate.under { width: 100%; }
+  .gate.over { position: absolute; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 2; white-space: nowrap; }
+  .gate.over:disabled { background: rgba(40,40,40,.8); color: #ccc; }
+  .zreset.up { bottom: calc(76px + env(safe-area-inset-bottom)); }
   .bar { position: absolute; top: calc(10px + env(safe-area-inset-top)); left: 10px; right: 10px; display: flex; align-items: center; gap: 8px; }
   .ttl { margin-right: auto; display: flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 12px; background: rgba(0,0,0,.55); color: #fff; font-size: 14px; }
   .bar button { all: unset; cursor: pointer; width: 44px; height: 44px; border-radius: 50%; background: rgba(40,40,40,.75); color: #fff; display: grid; place-items: center; }
