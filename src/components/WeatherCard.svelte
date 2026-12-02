@@ -12,7 +12,7 @@
   };
   const DIRS = ['Пн', 'ПнСх', 'Сх', 'ПдСх', 'Пд', 'ПдЗх', 'Зх', 'ПнЗх'];
 
-  const w = $derived(Object.values(ha.states).find((s) => s.entity_id.startsWith('weather.')));
+  const w = $derived(ha.states['weather.open_meteo'] || Object.values(ha.states).find((s) => s.entity_id.startsWith('weather.')));
   const a = $derived(w?.attributes || {});
   const sun = $derived(ha.states['sun.sun']?.attributes || {});
   let hourly = $state([]);

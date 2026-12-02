@@ -10,7 +10,7 @@
   import { ha } from '../lib/ha.svelte.js';
   import { greeting, WEATHER_UK, num } from '../lib/format.js';
 
-  const weather = $derived(Object.values(ha.states).find((s) => s.entity_id.startsWith('weather.')));
+  const weather = $derived(ha.states['weather.open_meteo'] || Object.values(ha.states).find((s) => s.entity_id.startsWith('weather.')));
   const hasOutage = $derived(!!ha.states['binary_sensor.svitlo_vidkliuchennia_zaraz']);
   const cameras = $derived(Object.keys(ha.states).filter((e) => e.startsWith('camera.') && ha.states[e].state !== 'unavailable'));
 </script>

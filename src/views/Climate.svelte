@@ -23,7 +23,7 @@
   const control = $derived(S('automation.kotel_nadsilati_zadane_kozhni_2_khv')?.state === 'on');
   const flowNow = $derived(S('sensor.kotel_temperatura_podachi')?.state);
   const flowSet = $derived(S('sensor.kotel_rozrakhunkova_podacha'));
-  const outdoor = $derived(S('weather.golovna')?.attributes?.temperature);
+  const outdoor = $derived((S('weather.open_meteo') || S('weather.golovna'))?.attributes?.temperature);
   const flame = $derived(Object.values(ha.states).find((s) => /ebusd_bai_flame$/.test(s.entity_id))?.state === 'on');
   const boilerEnt = $derived(['sensor.kotel_temperatura_podachi', 'sensor.heating_ebusd_bai_status01_temp'].find((e) => S(e)));
   const MODES = ['Комфорт', 'Еко', 'Ручний', 'Літо', 'Відпустка', 'Вимкнено'];
