@@ -62,6 +62,8 @@
   const PH = ['l1', 'l2', 'l3'];
   const volt = (p) => n(onGrid ? `sensor.deye_grid_${p}_voltage` : `sensor.deye_output_${p}_voltage`) ?? n(`sensor.deye_load_${p}_voltage`);
   const phases = $derived(PH.map((p, i) => ({ p, name: 'L' + (i + 1), v: volt(p), w: n(`sensor.deye_load_consumption_${p}_power`), ve: onGrid ? `sensor.deye_grid_${p}_voltage` : `sensor.deye_output_${p}_voltage` })));
+  // лічильник SPM02 (LocalTuya): напруга й потужність по фазах — те, що реально йде з мережі
+  const meter = $derived(PH.map((p, i) => ({ name: 'L' + (i + 1), v: n(`sensor.lichylnyk_napruga_${p}`), w: n(`sensor.lichylnyk_potuzhnist_${p}`), ve: `sensor.lichylnyk_napruga_${p}` })));
   const vBad = (v) => v !== null && (v < 207 || v > 253);
   // графіки: картка пристрою Deye одразу на вкладці «Графіки» з вибраним параметром
   const devices = $derived(buildDevices(ha));
@@ -95,6 +97,16 @@
         <div class="ph">
           {#each phases as x}
             <button class="pc" onclick={() => chart(x.ve)} title="Графік напруги {x.name}">
+              <span>{x.name}</span><b class:vbad={vBad(x.v)}>{x.v === null ? '—' : Math.round(x.v) + ' В'}</b><small>{kw(x.w)}</small>
+            </button>
+          {/each}
+        </div>
+      {/if}
+      {#if meter.some((x) => x.v !== null)}
+        <div class="phl">Лічильник</div>
+        <div class="ph">
+          {#each meter as x}
+            <button class="pc" onclick={() => chart(x.ve)} title="Графік напруги {x.name} (лічильник)">
               <span>{x.name}</span><b class:vbad={vBad(x.v)}>{x.v === null ? '—' : Math.round(x.v) + ' В'}</b><small>{kw(x.w)}</small>
             </button>
           {/each}
@@ -153,6 +165,7 @@
   .flows { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-bottom: 10px; }
   .f { background: var(--pw); border-radius: 14px; padding: 10px; display: flex; flex-direction: column; align-items: center; gap: 2px; text-align: center; }
   .f b { font-size: 15px; } .f span { font-size: 12px; color: var(--muted); }
+  .phl { font-size: 12px; opacity: .65; margin: 2px 0 4px; }
   .ph { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-bottom: 8px; }
   .pc { all: unset; cursor: pointer; background: var(--pw); border-radius: 12px; padding: 7px 8px; display: flex; flex-direction: column; align-items: center; gap: 1px; }
   .pc span { font-size: 11px; color: var(--muted); } .pc b { font-size: 15px; } .pc small { font-size: 11px; color: var(--muted); }
