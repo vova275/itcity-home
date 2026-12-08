@@ -26,11 +26,11 @@
 </div>
 
 <div class="duo">
-  {#if hasOutage}
-    <section><h2>Світло і батарея</h2><OutageCard /><DeyeCard /></section>
-  {/if}
   {#if cameras.length}
     <section><h2>Камери</h2><div class="cams">{#each cameras as c (c)}<CameraCard entity={c} />{/each}</div></section>
+  {/if}
+  {#if hasOutage}
+    <section><h2>Світло і батарея</h2><OutageCard /><DeyeCard /></section>
   {/if}
 </div>
 
