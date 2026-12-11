@@ -7,7 +7,7 @@
 
   const HIDE_DOMAINS = new Set(['update', 'event', 'button', 'tts', 'stt', 'conversation', 'todo', 'notify', 'scene', 'script', 'automation', 'input_text', 'device_tracker', 'image']);
   const devices = $derived(buildDevices(ha).filter((d) => !HIDE_DOMAINS.has(domainOf(d.main))));
-  const floors = $derived([...ha.floors].sort((a, b) => (b.level ?? 0) - (a.level ?? 0)));
+  const floors = $derived([...ha.floors].sort((a, b) => (a.level ?? 0) - (b.level ?? 0)));
   const groups = $derived.by(() => {
     const byArea = (aid) => devices.filter((d) => d.area_id === aid).sort((a, b) => a.name.localeCompare(b.name, 'uk'));
     const out = [];
