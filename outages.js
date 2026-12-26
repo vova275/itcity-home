@@ -50,6 +50,16 @@ export function createOutages({ dataDir, haWsUrl, token, log = console.log }) {
 
   // дотягнути з історії HA те, чого немає в журналі
   async function backfill() {
+    // звірка: прибрати з журналу відключення, яких в історії HA вже немає (історію виправили вручну)
+    const vh = await send({ type: 'history/history_during_period', start_time: new Date(Date.now() - 9 * 86400e3).toISOString(), entity_ids: [GRID], minimal_response: true, no_attributes: true });
+    const vp = (vh[GRID] || []).map((x) => [Math.round((x.lu ?? x.lc) * 1000), x.s]);
+    let fixed = false;
+    if (vp.length) {
+      const stateAt = (t) => { let s = null; for (const [pt, ps] of vp) { if (pt <= t) s = ps; else break; } return s; };
+      const n = db.events.length;
+      db.events = db.events.filter((ev) => ev.e == null || ev.s <= vp[0][0] || stateAt(ev.s + 1000) !== 'on');
+      if (db.events.length !== n) { fixed = true; log(`[outages] прибрано ${n - db.events.length} відключень, яких немає в історії HA`); }
+    }
     const lastKnown = db.events.length ? Math.max(...db.events.map((x) => x.e ?? x.s)) : 0;
     const start = new Date(Math.max(lastKnown - 3600e3, Date.now() - 30 * 86400e3)).toISOString();
     const h = await send({ type: 'history/history_during_period', start_time: start, entity_ids: [GRID], minimal_response: true, no_attributes: true });
@@ -66,7 +76,7 @@ export function createOutages({ dataDir, haWsUrl, token, log = console.log }) {
       const t = Math.round((x.lu ?? x.lc) * 1000), k = dayKey(t);
       if (k === dayKey(Date.now()) || !db.plans[k]) ch = plan(x.a, t) || ch;
     }
-    if (ch) { db.events.sort((a, b) => a.s - b.s); save(); log(`[outages] backfill: ${db.events.length} відключень, ${Object.keys(db.plans).length} днів графіка`); }
+    if (ch || fixed) { db.events.sort((a, b) => a.s - b.s); save(); log(`[outages] backfill: ${db.events.length} відключень, ${Object.keys(db.plans).length} днів графіка`); }
   }
 
   function connect() {
