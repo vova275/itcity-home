@@ -27,6 +27,20 @@
   const prev = $derived(ha.states['sensor.vartist_elektroenergii_za_mynulyi_misiats']);
   const kom = $derived(ha.states['sensor.komunalka_do_splati']);
   const bills = $derived(kom?.attributes?.poslugy || []);
+  // Історія оплат: групи за місяцем оплати, нові зверху
+  let allPays = $state(false);
+  const pays = $derived(kom?.attributes?.oplaty || []);
+  const payGroups = $derived.by(() => {
+    const g = [];
+    for (const p of pays) {
+      const k = p.d.slice(0, 7);
+      if (g.at(-1)?.k !== k) g.push({ k, title: `${MONTHS[Number(k.slice(5)) - 1]} ${k.slice(0, 4)}`, sum: 0, items: [] });
+      g.at(-1).items.push(p); g.at(-1).sum += p.s;
+    }
+    return g;
+  });
+  const payYear = $derived(pays[0]?.d.slice(0, 4));
+  const payYearSum = $derived(pays.filter((p) => p.d.startsWith(payYear)).reduce((a, p) => a + p.s, 0));
   const prevBill = $derived(bills.find((b) => b.nazva.startsWith('Електро') && b.misiats_n === Number(prev?.attributes?.misiats_n)));
   const tariffDay = $derived(v('sensor.potochnii_tarif') === 'День');
 </script>
@@ -80,13 +94,27 @@
   <div class="bt"><span>До сплати</span><b class:debt={Number(kom.state) > 0}>{uah(kom.state)} грн</b></div>
   {#each bills as b}
     <div class="b">
-      <div class="bn"><b>{b.nazva}</b><small>{b.misiats}</small></div>
-      <div class="bs"><span>Нараховано {uah(b.narakhovano)}</span><span>Оплачено {uah(b.oplacheno)}</span></div>
+      <div class="bn"><b>{b.nazva} <small>· {b.misiats}</small></b><small>Нараховано {uah(b.narakhovano)} · оплачено {uah(b.oplacheno)}</small></div>
       <div class="bz" class:debt={b.zalyshok > 0}>{b.zalyshok > 0 ? `${uah(b.zalyshok)} грн` : b.zalyshok < 0 ? `+${uah(-b.zalyshok)} грн` : '✓'}</div>
     </div>
   {/each}
   <small class="bu">{kom.attributes.ok ? 'Оновлено' : 'Сайт не відповідає, дані від'} {timeAgo(kom.attributes.onovleno)}</small>
 </div>
+{#if payGroups.length}
+<h2>Історія оплат</h2>
+<div class="bills">
+  <div class="bt"><span>Разом за {payYear} рік</span><b>{uah(payYearSum)} грн</b></div>
+  {#each allPays ? payGroups : payGroups.slice(0, 3) as g (g.k)}
+    <div class="pg"><b>{g.title}</b><span>{uah(g.sum)} грн</span></div>
+    {#each g.items as p}
+      <div class="p"><small>{p.d.slice(8)}.{p.d.slice(5, 7)}</small><span>{p.n}{#if p.m}{' '}<small>за {p.m}</small>{/if}</span><b>{uah(p.s)}</b></div>
+    {/each}
+  {/each}
+  {#if payGroups.length > 3}
+    <button class="more" onclick={() => (allPays = !allPays)}>{allPays ? 'Згорнути' : `Показати всі (${pays.length})`}</button>
+  {/if}
+</div>
+{/if}
 {/if}
 
 {#if hasDeye}
@@ -119,10 +147,13 @@
   .wide { grid-column: 1 / -1; } .wide strong { color: var(--text, #fff); }
   .bills { background: var(--tile); border-radius: var(--r-tile); padding: 14px 16px; }
   .bt { display: flex; justify-content: space-between; align-items: baseline; padding-bottom: 10px; } .bt span { color: var(--muted); } .bt b { font-size: 22px; }
-  .b { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.2fr) 82px; gap: 10px; align-items: center; padding: 10px 0; border-top: 1px solid rgba(128,128,128,.2); }
-  .bn, .bs { display: flex; flex-direction: column; } .bn b { font-size: 15px; } .bn small, .bs, .bu { color: var(--muted); font-size: 12px; }
+  .b { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 10px 0; border-top: 1px solid rgba(128,128,128,.2); }
+  .bn { display: flex; flex-direction: column; gap: 2px; } .bn b { font-size: 15px; } .bn small, .bu { font-weight: 400; color: var(--muted); font-size: 12px; }
   .bz { text-align: right; font-weight: 700; color: #30d158; white-space: nowrap; } .debt { color: #ff9f0a; }
   .bu { display: block; padding-top: 8px; border-top: 1px solid rgba(128,128,128,.2); }
+  .pg { display: flex; justify-content: space-between; padding: 12px 0 4px; border-top: 1px solid rgba(128,128,128,.2); } .pg b::first-letter { text-transform: uppercase; } .pg b { display: inline-block; } .pg span { color: var(--muted); font-size: 14px; }
+  .p { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 8px; align-items: baseline; padding: 5px 0; font-size: 15px; } .p small { color: var(--muted); font-size: 12px; } .p b { font-weight: 600; white-space: nowrap; }
+  .more { all: unset; cursor: pointer; display: block; width: 100%; box-sizing: border-box; text-align: center; margin-top: 10px; padding: 12px; border-radius: 14px; background: rgba(128,128,128,.15); font-size: 14px; }
   .home { display: flex; align-items: center; gap: 14px; background: var(--tile); border-radius: var(--r-tile); padding: 14px 16px; margin-top: 10px; }
   .home.off { background: linear-gradient(160deg, #3a2a14, var(--tile) 70%); }
   .home .t { display: flex; flex-direction: column; } .home b { font-size: 24px; } .home small { color: var(--muted); }
