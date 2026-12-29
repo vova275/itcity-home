@@ -107,7 +107,7 @@
   <h2>Кондиціонер</h2>
   <div class="mini">
     {#each ac as s (s.entity_id)}
-      <button onclick={() => open(s.entity_id)}><span>{s.attributes.friendly_name}</span><b>{s.state === 'off' ? 'Вимк.' : num(s.attributes.temperature, 0) + '°'}</b></button>
+      <button onclick={() => open(s.entity_id)}><span>{s.attributes.friendly_name}</span>{#if ['unavailable', 'unknown'].includes(s.state)}<b class="txt">немає зв’язку</b>{:else}<b>{s.state === 'off' ? 'Вимк.' : isFinite(Number(s.attributes.temperature ?? NaN)) ? num(s.attributes.temperature, 0) + '°' : 'Увімк.'}</b>{/if}</button>
     {/each}
   </div>
 {/if}
@@ -136,5 +136,5 @@
   .note { display: flex; gap: 8px; align-items: flex-start; margin: 12px 2px 0; padding: 12px 14px; border-radius: 16px; background: color-mix(in srgb, #ffd60a 12%, var(--tile)); font-size: 14px; }
   .mini { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: var(--gap); }
   .mini button { all: unset; cursor: pointer; box-sizing: border-box; display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 14px 16px; border-radius: 18px; background: var(--tile); min-width: 0; }
-  .mini b { font-size: 20px; flex: none; } .mini span { color: var(--muted); min-width: 0; overflow-wrap: anywhere; line-height: 1.2; }
+  .mini b { font-size: 20px; flex: none; } .mini b.txt { font-size: 13px; font-weight: 600; color: #ff9f0a; flex: 0 1 auto; text-align: right; } .mini span { color: var(--muted); min-width: 0; overflow-wrap: anywhere; line-height: 1.2; }
 </style>

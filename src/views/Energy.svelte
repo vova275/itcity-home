@@ -3,7 +3,7 @@
   import Icon from '../components/Icon.svelte';
   import Chart from '../components/Chart.svelte';
   import { ha } from '../lib/ha.svelte.js';
-  import { num } from '../lib/format.js';
+  import { num, timeAgo } from '../lib/format.js';
   import { openDevice } from '../lib/ui.svelte.js';
 
   const v = (e) => ha.states[e]?.state;
@@ -21,6 +21,13 @@
   let chartEntity = $state(ha.states['sensor.deye_load_consumption_power'] ? 'sensor.deye_load_consumption_power' : 'sensor.lichylnyk_potuzhnist');
   const meterOk = $derived(isFinite(Number(v('sensor.lichylnyk_potuzhnist'))));
   const gridOff = $derived(v('binary_sensor.svitlo_merezha') === 'off');
+  // Комунальні нарахування (packages/komunalka.yaml у HA)
+  const MONTHS = ['січень', 'лютий', 'березень', 'квітень', 'травень', 'червень', 'липень', 'серпень', 'вересень', 'жовтень', 'листопад', 'грудень'];
+  const uah = (x) => Number(x || 0).toLocaleString('uk-UA', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const prev = $derived(ha.states['sensor.vartist_elektroenergii_za_mynulyi_misiats']);
+  const kom = $derived(ha.states['sensor.komunalka_do_splati']);
+  const bills = $derived(kom?.attributes?.poslugy || []);
+  const prevBill = $derived(bills.find((b) => b.nazva.startsWith('Електро') && b.misiats_n === Number(prev?.attributes?.misiats_n)));
   const tariffDay = $derived(v('sensor.potochnii_tarif') === 'День');
 </script>
 
@@ -57,7 +64,30 @@
 <div class="acc">
   <div class="c"><small>Сьогодні</small><b>{n('sensor.vartist_elektroenergii_za_dobu', 2)} грн</b><span>☀ {n('sensor.energy_day_day', 1)} · ☾ {n('sensor.energy_day_night', 1)} кВт·год</span></div>
   <div class="c"><small>Цей місяць</small><b>{n('sensor.vartist_elektroenergii_za_misiats', 2)} грн</b><span>☀ {n('sensor.energy_month_day', 1)} · ☾ {n('sensor.energy_month_night', 1)} кВт·год</span></div>
+  {#if prev && isFinite(Number(prev.state))}
+    <div class="c wide">
+      <small>Минулий місяць · {MONTHS[prev.attributes.misiats_n - 1]}</small>
+      <b>{uah(prev.state)} грн</b>
+      <span>☀ {num(prev.attributes.den, 1)} · ☾ {num(prev.attributes.nich, 1)} кВт·год за лічильником{prev.attributes.nepovnyi ? ' (неповний місяць: облік почався 20 числа)' : ''}</span>
+      {#if prevBill}<span>За рахунком: <strong>{uah(prevBill.narakhovano)} грн</strong></span>{/if}
+    </div>
+  {/if}
 </div>
+
+{#if bills.length}
+<h2>Комуналка</h2>
+<div class="bills">
+  <div class="bt"><span>До сплати</span><b class:debt={Number(kom.state) > 0}>{uah(kom.state)} грн</b></div>
+  {#each bills as b}
+    <div class="b">
+      <div class="bn"><b>{b.nazva}</b><small>{b.misiats}</small></div>
+      <div class="bs"><span>Нараховано {uah(b.narakhovano)}</span><span>Оплачено {uah(b.oplacheno)}</span></div>
+      <div class="bz" class:debt={b.zalyshok > 0}>{b.zalyshok > 0 ? `${uah(b.zalyshok)} грн` : b.zalyshok < 0 ? `+${uah(-b.zalyshok)} грн` : '✓'}</div>
+    </div>
+  {/each}
+  <small class="bu">{kom.attributes.ok ? 'Оновлено' : 'Сайт не відповідає, дані від'} {timeAgo(kom.attributes.onovleno)}</small>
+</div>
+{/if}
 
 {#if hasDeye}
 <h2>Батарея</h2>
@@ -86,6 +116,13 @@
   .acc { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
   .c { background: var(--tile); border-radius: 18px; padding: 14px; display: flex; flex-direction: column; gap: 2px; }
   .c small { color: var(--muted); } .c b { font-size: 22px; } .c span { font-size: 12px; color: var(--muted); }
+  .wide { grid-column: 1 / -1; } .wide strong { color: var(--text, #fff); }
+  .bills { background: var(--tile); border-radius: var(--r-tile); padding: 14px 16px; }
+  .bt { display: flex; justify-content: space-between; align-items: baseline; padding-bottom: 10px; } .bt span { color: var(--muted); } .bt b { font-size: 22px; }
+  .b { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.2fr) 82px; gap: 10px; align-items: center; padding: 10px 0; border-top: 1px solid rgba(128,128,128,.2); }
+  .bn, .bs { display: flex; flex-direction: column; } .bn b { font-size: 15px; } .bn small, .bs, .bu { color: var(--muted); font-size: 12px; }
+  .bz { text-align: right; font-weight: 700; color: #30d158; white-space: nowrap; } .debt { color: #ff9f0a; }
+  .bu { display: block; padding-top: 8px; border-top: 1px solid rgba(128,128,128,.2); }
   .home { display: flex; align-items: center; gap: 14px; background: var(--tile); border-radius: var(--r-tile); padding: 14px 16px; margin-top: 10px; }
   .home.off { background: linear-gradient(160deg, #3a2a14, var(--tile) 70%); }
   .home .t { display: flex; flex-direction: column; } .home b { font-size: 24px; } .home small { color: var(--muted); }
