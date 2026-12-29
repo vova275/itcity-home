@@ -6,6 +6,7 @@
   const raw = $derived(ha.states[RAW]);
   const a = $derived(raw?.attributes ?? {});
   const online = $derived(['0', '1', '2', '3'].includes(raw?.state));
+  const month = $derived(isFinite(Number(ha.states['sensor.zariadka_misiats']?.state)) ? ha.states['sensor.zariadka_misiats'] : null);
   const f = (x, d) => Number(x || 0).toLocaleString('uk-UA', { minimumFractionDigits: d, maximumFractionDigits: d });
   const cap = (t) => (t ? t[0].toUpperCase() + t.slice(1) : '');
   const alarm = $derived(a.block >= 10);
@@ -63,6 +64,7 @@
           <button class:pri={a.stopped} class:stop={!a.stopped && charging} disabled={busy} onclick={() => call('switch', a.stopped ? 'turn_on' : 'turn_off', {}, SW)}>{a.stopped ? 'Дозволити заряджання' : 'Зупинити'}</button>
         </div>
       {/if}
+      {#if month}<div class="month"><span>За цей місяць</span><b>{f(month.state, 1)} кВт·год · {f(ha.states['sensor.zariadka_misiats_hrn']?.state, 2)} грн</b></div>{/if}
       {#if !a.leak_ok}<div class="note">Захист від витоку в зарядці ще не перевірений.</div>{/if}
       {#if err}<div class="warn">{err}</div>{/if}
     {/if}
@@ -87,6 +89,7 @@
   .btns .pri { background: var(--accent); color: #fff; } .btns .stop { background: rgba(255,69,58,.22); }
   button:disabled { opacity: .4; }
   button:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .month { display: flex; justify-content: space-between; gap: 10px; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); font-size: 14px; } .month span { color: var(--muted); } .month b { white-space: nowrap; }
   .note { margin-top: 10px; font-size: 12px; color: var(--muted); }
   .warn { margin-top: 10px; font-size: 13px; padding: 10px; border-radius: 12px; background: rgba(255,69,58,.18); }
 </style>

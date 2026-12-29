@@ -2,6 +2,7 @@
   // Енергія: лічильник по фазах, облік день/ніч у кВт·год і гривнях, графік.
   import Icon from '../components/Icon.svelte';
   import Chart from '../components/Chart.svelte';
+  import CarCosts from '../components/CarCosts.svelte';
   import { ha } from '../lib/ha.svelte.js';
   import { num, timeAgo } from '../lib/format.js';
   import { openDevice } from '../lib/ui.svelte.js';
@@ -87,6 +88,8 @@
     </div>
   {/if}
 </div>
+
+<CarCosts />
 
 {#if bills.length}
 <h2>Комуналка</h2>
