@@ -2,6 +2,7 @@
   import Summary from '../components/Summary.svelte';
   import OutageCard from '../components/OutageCard.svelte';
   import DeyeCard from '../components/DeyeCard.svelte';
+  import ChargerCard from '../components/ChargerCard.svelte';
   import CameraCard from '../components/CameraCard.svelte';
   import Favorites from '../components/Favorites.svelte';
   import Scenes from '../components/Scenes.svelte';
@@ -33,6 +34,8 @@
     <section><h2>Світло і батарея</h2><OutageCard /><DeyeCard /></section>
   {/if}
 </div>
+
+{#if ha.states['sensor.zariadka_dani']}<section><h2>Зарядка авто</h2><ChargerCard /></section>{/if}
 
 <Scenes />
 <Favorites />
