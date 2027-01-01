@@ -6,6 +6,7 @@
   import { iconFor } from '../lib/icons.js';
   import { stateText } from '../lib/format.js';
   import { isOn, domainOf, TOGGLE_DOMAINS } from '../lib/model.js';
+  import { tvInfo, tvStop, tvStart } from '../lib/tv.js';
   import { openDevice } from '../lib/ui.svelte.js';
 
   // show — показати стан іншої сутності пристрою (напр. заряд батареї в списку «Батарейки»)
@@ -15,7 +16,9 @@
   const shown = $derived(show ? ha.states[show] : st);
   const low = $derived(shown?.attributes?.device_class === 'battery' && Number(shown.state) < 25);
   const reg = $derived(device.registry?.find((r) => r.entity_id === device.main));
-  const on = $derived(isOn(st));
+  // JBL: справжній стан — з Android TV, не з Chromecast
+  const tv = $derived(show ? null : tvInfo(device, ha));
+  const on = $derived(tv ? tv.on : isOn(st));
   const dom = $derived(domainOf(device.main));
   const canToggle = $derived(TOGGLE_DOMAINS.has(dom) && st?.state !== 'unavailable');
   const unavailable = $derived(!st || st.state === 'unavailable');
@@ -55,7 +58,8 @@
     e.stopPropagation();
     busy = true;
     try {
-      if (dom === 'climate') await callService('climate', on ? 'turn_off' : 'turn_on', {}, { entity_id: device.main });
+      if (tv) await (on ? tvStop : tvStart)(tv, callService);
+      else if (dom === 'climate') await callService('climate', on ? 'turn_off' : 'turn_on', {}, { entity_id: device.main });
       else if (dom === 'cover') await callService('cover', 'toggle', {}, { entity_id: device.main });
       else await callService('homeassistant', 'toggle', {}, { entity_id: device.main });
     } finally { busy = false; }
@@ -66,14 +70,14 @@
   <div class="top">
     <span class="ico" class:on><Icon name={icon || (show ? iconFor(shown) : iconFor(st, reg))} size={28} /></span>
     {#if canToggle}
-      <span class="pw" class:on class:busy role="button" tabindex="0" aria-label="Увімкнути/вимкнути"
+      <span class="pw" class:on class:busy role="button" tabindex="0" aria-label={tv?.on ? 'Зупинити' : 'Увімкнути/вимкнути'}
             onclick={toggle} onkeydown={(e) => e.key === 'Enter' && toggle(e)}>
-        <Icon name="mdi:power" size={20} />
+        <Icon name={tv?.on ? 'mdi:stop' : 'mdi:power'} size={20} />
       </span>
     {/if}
   </div>
   <div class="name">{name || device.name || st?.attributes?.friendly_name || device.main}</div>
-  <div class="state" class:alert={unavailable || low}>{unavailable && !show ? '⚠ Недоступно' : appliance ? appliance.txt : stateText(shown) + extra}</div>
+  <div class="state" class:alert={unavailable || low}>{unavailable && !show ? '⚠ Недоступно' : appliance ? appliance.txt : tv?.text ? tv.text : stateText(shown) + extra}</div>
 </button>
 
 <style>

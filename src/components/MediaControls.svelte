@@ -3,14 +3,18 @@
   import Icon from './Icon.svelte';
   import { ha, callService } from '../lib/ha.svelte.js';
   import { domainOf } from '../lib/model.js';
+  import { tvInfo, tvStop, tvStart, appName } from '../lib/tv.js';
 
   let { device } = $props();
   const players = $derived(device.entities.filter((e) => domainOf(e) === 'media_player' && ha.states[e]));
   // активний плеєр — той, що грає, інакше перший з даними
-  const mp = $derived(players.find((e) => ha.states[e].state === 'playing') || players.find((e) => ha.states[e].attributes.media_title) || players[0]);
+  const mp = $derived(players.find((e) => ha.states[e].state === 'playing') || players.find((e) => ha.states[e].attributes.media_title)
+    || players.find((e) => !['off', 'unavailable', 'unknown'].includes(ha.states[e].state)) || players[0]);
   const s = $derived(mp ? ha.states[mp] : null);
   const a = $derived(s?.attributes || {});
   const remote = $derived(device.entities.find((e) => domainOf(e) === 'remote' && ha.states[e]));
+  // JBL не слухає команд вимкнення — замість «Живлення» кнопка «Зупинити»
+  const tv = $derived(tvInfo(device, ha));
   const playing = $derived(s?.state === 'playing');
   const art = $derived(a.entity_picture ? a.entity_picture : null);
 
@@ -26,7 +30,8 @@
   const app = (activity) => remote
     ? callService('remote', 'turn_on', { activity }, { entity_id: remote })
     : callService('media_player', 'select_source', { source: 'YouTube' }, { entity_id: lg });
-  const power = () => remote ? callService('remote', 'toggle', {}, { entity_id: remote })
+  const power = () => tv ? (tv.on ? tvStop : tvStart)(tv, callService)
+    : remote ? callService('remote', 'toggle', {}, { entity_id: remote })
     : callService('media_player', ha.states[lg]?.state === 'off' ? 'turn_on' : 'turn_off', {}, { entity_id: lg });
   let vol = $state(null);
   $effect(() => { if (a.volume_level != null) vol = Math.round(a.volume_level * 100); });
@@ -37,7 +42,7 @@
     {#if art}<img src={art} alt="" />{:else}<div class="ph"><Icon name="mdi:music" size={40} /></div>{/if}
     <div class="meta">
       <b>{a.media_title || (s.state === 'off' ? 'Вимкнено' : s.state === 'idle' ? 'Очікує' : 'Нічого не грає')}</b>
-      <small>{a.media_artist || a.app_name || a.source || ''}</small>
+      <small>{a.media_artist || appName(a.app_name) || a.source || ''}</small>
     </div>
   </div>
 
@@ -68,8 +73,9 @@
   <div class="label">Пульт</div>
   <div class="apps">
     <button onclick={() => app('https://www.youtube.com')}><Icon name="mdi:youtube" size={22} color="#ff0033" />YouTube</button>
-    <button onclick={power}><Icon name="mdi:power" size={22} />Живлення</button>
+    <button onclick={power}><Icon name={tv?.on ? 'mdi:stop' : 'mdi:power'} size={22} />{tv ? (tv.on ? 'Зупинити' : 'Увімкнути') : 'Живлення'}</button>
   </div>
+  {#if tv?.on}<p class="hint">З дашборда не вимикається. Після «Зупинити» засинає сам, приблизно за 15 хв.</p>{/if}
   <div class="pad">
     <span></span><button onclick={() => key('DPAD_UP')}><Icon name="mdi:chevron-up" size={30} /></button><span></span>
     <button onclick={() => key('DPAD_LEFT')}><Icon name="mdi:chevron-left" size={30} /></button>
@@ -112,6 +118,7 @@
   .apps, .row3 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
   .row3 { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 10px; }
   .apps button, .row3 button { all: unset; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 12px; border-radius: 16px; background: var(--tile); }
+  .hint { margin: 8px 2px 0; font-size: 12px; color: var(--muted); }
   .pad { display: grid; grid-template-columns: repeat(3, 64px); grid-template-rows: repeat(3, 64px); gap: 6px; justify-content: center; margin-top: 12px; }
   .pad button { all: unset; cursor: pointer; display: grid; place-items: center; border-radius: 18px; background: var(--tile); }
   .pad .ok { border-radius: 50%; background: var(--accent); color: #fff; font-weight: 700; }
